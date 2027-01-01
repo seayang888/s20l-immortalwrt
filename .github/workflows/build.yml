@@ -1,4 +1,4 @@
-name: build-clx-s20p-immortalwrt
+name: build-clx-s20l-immortalwrt
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ concurrency:
 env:
   TARGET: mediatek
   SUBTARGET: filogic
-  PROFILE: clx_s20p
+  PROFILE: clx_s20l
   ROOTFS_PARTSIZE: '4096'
   CCACHE_DIR: /home/runner/.cache/ccache
   CCACHE_COMPRESS: 'true'
@@ -40,7 +40,7 @@ jobs:
           docker-images: false
           swap-storage: false
 
-      - name: 检出 s20p-immortalwrt（ImmortalWrt 25.12 + MTK Feeds）
+      - name: 检出 s20l-immortalwrt（ImmortalWrt 25.12 + MTK Feeds）
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -84,7 +84,7 @@ jobs:
           CONFIG_TARGET_mediatek=y
           CONFIG_TARGET_mediatek_filogic=y
           CONFIG_TARGET_MULTI_PROFILE=y
-          CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_clx_s20p=y
+          CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_clx_s20l=y
           CONFIG_TARGET_ROOTFS_PARTSIZE=$ROOTFS_PARTSIZE
           CONFIG_CCACHE=y
           # ---- LuCI Web 管理界面（uhttpd + luci）----
@@ -238,7 +238,7 @@ jobs:
             grep -E '^CONFIG_PACKAGE_kmod-(mt7915e|mt7986-firmware|mt76|mt76-core|mt76-connac)=y' .config
             exit 1
           fi
-          grep -q '^CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_clx_s20p=y' .config || { echo "::error::设备 clx_s20p 未生效"; exit 1; }
+          grep -q '^CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_clx_s20l=y' .config || { echo "::error::设备 clx_s20l 未生效"; exit 1; }
           grep -q '^CONFIG_PACKAGE_luci=y' .config || { echo "::error::LuCI 未启用"; exit 1; }
           grep -q '^CONFIG_PACKAGE_uhttpd=y' .config || { echo "::error::uhttpd 未启用"; exit 1; }
           grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || { echo "::error::中文语言包未启用"; exit 1; }
@@ -286,7 +286,7 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.ccache
+          path: ~/.cache/ccache
           key: ccache-immortalwrt-25.12-${{ github.run_number }}-${{ github.sha }}
 
       - name: 收集产物与校验
@@ -374,10 +374,10 @@ jobs:
             /www/luci-static/resources/view/system/reboot.js \
             /www/luci-static/resources/view/ttyd/term.js \
             /usr/bin/ttyd \
-            /etc/uci-defaults/99-s20p-defaults; do
+            /etc/uci-defaults/99-s20l-defaults; do
             grep -qF "$f" /tmp/rootfs.txt || { echo "::error::rootfs 缺 $f"; grep -i 'diskman' /tmp/rootfs.txt || true; exit 1; }
           done
-          grep -q '192.168.8.1/24' files/etc/uci-defaults/99-s20p-defaults || { echo "::error::默认 IP/掩码未配置"; exit 1; }
+          grep -q '192.168.8.1/24' files/etc/uci-defaults/99-s20l-defaults || { echo "::error::默认 IP/掩码未配置"; exit 1; }
           echo "通过"
 
           echo "=== 门禁 6：ttyd 菜单位于“系统”下，不在“服务”下 ==="
@@ -392,7 +392,7 @@ jobs:
             echo '```'
             cat /tmp/SHA256SUMS
             echo '```'
-            echo "- 源码：s20p-immortalwrt 25.12（chasey-dev/immortalwrt-mt798x-rebase，ImmortalWrt 25.12 + MTK OpenWrt Feeds）"
+            echo "- 源码：s20l-immortalwrt 25.12（chasey-dev/immortalwrt-mt798x-rebase，ImmortalWrt 25.12 + MTK OpenWrt Feeds）"
             echo "- 构建提交：\`$GITHUB_SHA\`"
             echo "- 内核：Linux 6.12$(sed -n 's/^LINUX_VERSION-6\.12 = //p' target/linux/generic/kernel-6.12)"
             echo "- 无线：闭源 mt_wifi 7.6.7.3（mt7986-fw-20260601）"
@@ -402,7 +402,7 @@ jobs:
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: clx-s20p-immortalwrt-${{ github.run_number }}
+          name: clx-s20l-immortalwrt-${{ github.run_number }}
           path: |
             bin/targets/mediatek/filogic/*sysupgrade.bin
             bin/targets/mediatek/filogic/*initramfs-kernel.bin
@@ -419,13 +419,13 @@ jobs:
           set -euo pipefail
           OUT="bin/targets/$TARGET/$SUBTARGET"
           KV=$(sed -n 's/^LINUX_VERSION-6\.12 = //p' target/linux/generic/kernel-6.12)
-          tag="clx-s20p-immortalwrt-r${GITHUB_RUN_NUMBER}"
+          tag="clx-s20l-immortalwrt-r${GITHUB_RUN_NUMBER}"
           mkdir -p dist
           cp "$OUT"/*initramfs-kernel.bin "$OUT"/*sysupgrade.bin "$OUT"/*.manifest "$OUT"/sha256sums dist/
           (cd dist && sha256sum *.bin > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          notes="CLX-S20P（MT7986A）ImmortalWrt 25.12 构建产物，Linux 6.12${KV}，闭源无线驱动 mt_wifi 7.6.7.3（mt7986-fw-20260601），ROOTFS_PARTSIZE=${ROOTFS_PARTSIZE}，与 s20p-uboot v1.6 的 FIP/4G GPT 布局兼容。预装常用 kmod + LuCI（简体中文）+ Pulse（默认）/Cream/Rose 主题 + 挂载点（block-mount）/磁盘管理（luci-app-diskman）/终端（ttyd + luci-app-ttyd，菜单在“系统→终端”）/重启（luci-mod-system）；默认 LAN IP 192.168.8.1/24，默认登录密码 password，默认开启 2.4G/5G 无线（SSID ImmortalWrt-2.4G / ImmortalWrt-5G，无密码）。内存验证包为 initramfs-kernel.bin（RAM 启动验证，不写 eMMC），刷机固件为 squashfs-sysupgrade.bin。源码仓库：${GITHUB_REPOSITORY}，提交：${GITHUB_SHA}"
+          notes="CLX-S20L（MT7986A，2G+128G eMMC，5 千兆口无 2.5G，保留 Wi-Fi 6）ImmortalWrt 25.12 构建产物，Linux 6.12${KV}，闭源无线驱动 mt_wifi 7.6.7.3（mt7986-fw-20260601），ROOTFS_PARTSIZE=${ROOTFS_PARTSIZE}，使用 clx_s20l 设备树（mt7986a-clx-s20l）与 4G GPT 布局（p5=4096MiB，适配本机 239682559 可用末扇区几何）。预装常用 kmod + LuCI（简体中文）+ Pulse（默认）/Cream/Rose 主题 + 挂载点（block-mount）/磁盘管理（luci-app-diskman）/终端（ttyd + luci-app-ttyd，菜单在“系统→终端”）/重启（luci-mod-system）；默认 LAN IP 192.168.8.1/24，默认登录密码 password，默认开启 2.4G/5G 无线（SSID ImmortalWrt-2.4G / ImmortalWrt-5G，无密码）。内存验证包为 initramfs-kernel.bin（RAM 启动验证，不写 eMMC），刷机固件为 squashfs-sysupgrade.bin。源码仓库：${GITHUB_REPOSITORY}，提交：${GITHUB_SHA}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           else
-            gh release create "$tag" dist/* --title "CLX-S20P ImmortalWrt 25.12 · Linux 6.12${KV} · 闭源 mt_wifi · r${GITHUB_RUN_NUMBER}" --notes "$notes"
+            gh release create "$tag" dist/* --title "CLX-S20L ImmortalWrt 25.12 · Linux 6.12${KV} · 闭源 mt_wifi · r${GITHUB_RUN_NUMBER}" --notes "$notes"
           fi
